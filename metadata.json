@@ -1,0 +1,7 @@
+{
+  "name": "RetailPulse POS & Inventory",
+  "description": "Full-featured retail Point of Sale and Inventory Management system with purchasing, supplier balances, warranty tracking, and visual analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

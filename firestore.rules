@@ -1,0 +1,827 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Security Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(shopId) {
+      return isVerifiedSignedIn() && request.auth.uid == shopId;
+    }
+
+    function hasShopParent(shopId) {
+      return exists(/databases/$(database)/documents/shops/$(shopId)) &&
+        get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || isBoundedString(data[key], maxLen);
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || data[key] is number;
+    }
+
+    function isBoundedMapList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isBoundedStringList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidSubdocBase(data, docId) {
+      return data.id is string &&
+        data.id == docId &&
+        isValidId(data.id) &&
+        data.ownerUid is string &&
+        data.ownerUid == request.auth.uid &&
+        isValidId(data.ownerUid) &&
+        data.cloudCreatedAt is timestamp &&
+        data.cloudUpdatedAt is timestamp;
+    }
+
+    // Connection validation probe (does not expose business data)
+    match /test/connection {
+      allow get: if isVerifiedSignedIn();
+      allow list, create, update, delete: if false;
+    }
+
+    // Validation Blueprint: ShopWorkspace (/shops/{shopId})
+    function isValidShopWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'ownerEmail',
+          'settings',
+          'branches',
+          'users',
+          'categories',
+          'brands',
+          'currentUserId',
+          'language',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid',
+          'ownerEmail',
+          'settings',
+          'branches',
+          'users',
+          'categories',
+          'brands',
+          'currentUserId',
+          'language',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.ownerUid is string &&
+        data.ownerUid == request.auth.uid &&
+        isValidId(data.ownerUid) &&
+        isBoundedString(data.ownerEmail, 200) &&
+        data.settings is map &&
+        data.settings.keys().hasAll([
+          'shopName',
+          'tagline',
+          'phone',
+          'email',
+          'address',
+          'currencySymbol',
+          'taxRatePercent',
+          'receiptFooter',
+          'lowStockThreshold',
+          'defaultReceiptFormat',
+          'smsSimulationEnabled',
+          'activeBranchId',
+          'language'
+        ]) &&
+        data.settings.keys().hasOnly([
+          'shopName',
+          'tagline',
+          'phone',
+          'email',
+          'address',
+          'currencySymbol',
+          'taxRatePercent',
+          'receiptFooter',
+          'lowStockThreshold',
+          'defaultReceiptFormat',
+          'smsSimulationEnabled',
+          'activeBranchId',
+          'language'
+        ]) &&
+        isBoundedString(data.settings.shopName, 200) &&
+        isBoundedString(data.settings.tagline, 300) &&
+        isBoundedString(data.settings.phone, 60) &&
+        isBoundedString(data.settings.email, 200) &&
+        isBoundedString(data.settings.address, 400) &&
+        isBoundedString(data.settings.currencySymbol, 16) &&
+        data.settings.taxRatePercent is number &&
+        isBoundedString(data.settings.receiptFooter, 1500) &&
+        data.settings.lowStockThreshold is number &&
+        data.settings.defaultReceiptFormat in ['thermal', 'a4'] &&
+        data.settings.smsSimulationEnabled is bool &&
+        isBoundedString(data.settings.activeBranchId, 128) &&
+        data.settings.language in ['en', 'bn'] &&
+        isBoundedMapList(data.branches, 50) &&
+        isBoundedMapList(data.users, 100) &&
+        isBoundedMapList(data.categories, 200) &&
+        isBoundedMapList(data.brands, 200) &&
+        isValidId(data.currentUserId) &&
+        data.language in ['en', 'bn'] &&
+        data.cloudCreatedAt is timestamp &&
+        data.cloudUpdatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Supplier
+    function isValidSupplier(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'phone',
+          'address',
+          'totalPurchased',
+          'totalPaid',
+          'dueAmount',
+          'createdAt',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'phone',
+          'email',
+          'address',
+          'totalPurchased',
+          'totalPaid',
+          'dueAmount',
+          'notes',
+          'createdAt',
+          'ledger',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 200 &&
+        isBoundedString(data.phone, 60) &&
+        isBoundedString(data.address, 400) &&
+        isOptionalString(data, 'email', 200) &&
+        isOptionalString(data, 'notes', 1000) &&
+        data.totalPurchased is number &&
+        data.totalPaid is number &&
+        data.dueAmount is number &&
+        isBoundedString(data.createdAt, 64) &&
+        (!('ledger' in data) || isBoundedMapList(data.ledger, 500));
+    }
+
+    // Validation Blueprint: Customer
+    function isValidCustomer(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'phone',
+          'totalSpent',
+          'totalOrders',
+          'dueAmount',
+          'createdAt',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'phone',
+          'email',
+          'address',
+          'totalSpent',
+          'totalOrders',
+          'dueAmount',
+          'notes',
+          'createdAt',
+          'ledger',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 200 &&
+        isBoundedString(data.phone, 60) &&
+        isOptionalString(data, 'email', 200) &&
+        isOptionalString(data, 'address', 400) &&
+        isOptionalString(data, 'notes', 1000) &&
+        data.totalSpent is number &&
+        data.totalOrders is number &&
+        data.dueAmount is number &&
+        isBoundedString(data.createdAt, 64) &&
+        (!('ledger' in data) || isBoundedMapList(data.ledger, 500));
+    }
+
+    // Validation Blueprint: Product
+    function isValidProduct(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'sku',
+          'barcode',
+          'brandId',
+          'brandName',
+          'categoryId',
+          'categoryName',
+          'buyingPrice',
+          'sellingPrice',
+          'stock',
+          'minStockAlert',
+          'warrantyPeriod',
+          'supplierId',
+          'supplierName',
+          'createdAt',
+          'updatedAt',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'model',
+          'sku',
+          'barcode',
+          'brandId',
+          'brandName',
+          'categoryId',
+          'categoryName',
+          'buyingPrice',
+          'sellingPrice',
+          'stock',
+          'minStockAlert',
+          'warrantyPeriod',
+          'supplierId',
+          'supplierName',
+          'description',
+          'serialNumbers',
+          'branchStock',
+          'createdAt',
+          'updatedAt',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 300 &&
+        isOptionalString(data, 'model', 200) &&
+        isBoundedString(data.sku, 100) &&
+        isBoundedString(data.barcode, 100) &&
+        isBoundedString(data.brandId, 128) &&
+        isBoundedString(data.brandName, 150) &&
+        isBoundedString(data.categoryId, 128) &&
+        isBoundedString(data.categoryName, 150) &&
+        data.buyingPrice is number &&
+        data.sellingPrice is number &&
+        data.stock is number &&
+        data.minStockAlert is number &&
+        isBoundedString(data.warrantyPeriod, 100) &&
+        isBoundedString(data.supplierId, 128) &&
+        isBoundedString(data.supplierName, 200) &&
+        isOptionalString(data, 'description', 1500) &&
+        (!('serialNumbers' in data) || isBoundedStringList(data.serialNumbers, 500)) &&
+        (!('branchStock' in data) || (data.branchStock is map && data.branchStock.size() <= 50)) &&
+        isBoundedString(data.createdAt, 64) &&
+        isBoundedString(data.updatedAt, 64);
+    }
+
+    // Validation Blueprint: Purchase
+    function isValidPurchase(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'invoiceNo',
+          'supplierId',
+          'supplierName',
+          'date',
+          'items',
+          'totalAmount',
+          'paidAmount',
+          'dueAmount',
+          'paymentMethod',
+          'status',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'invoiceNo',
+          'supplierId',
+          'supplierName',
+          'date',
+          'items',
+          'discountAmount',
+          'totalAmount',
+          'paidAmount',
+          'dueAmount',
+          'paymentMethod',
+          'status',
+          'branchId',
+          'notes',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        isBoundedString(data.invoiceNo, 100) &&
+        isBoundedString(data.supplierId, 128) &&
+        isBoundedString(data.supplierName, 200) &&
+        isBoundedString(data.date, 64) &&
+        isBoundedMapList(data.items, 200) &&
+        isOptionalNumber(data, 'discountAmount') &&
+        data.totalAmount is number &&
+        data.paidAmount is number &&
+        data.dueAmount is number &&
+        isBoundedString(data.paymentMethod, 50) &&
+        data.status in ['Received', 'Pending', 'Partial'] &&
+        isOptionalString(data, 'branchId', 128) &&
+        isOptionalString(data, 'notes', 1000);
+    }
+
+    // Validation Blueprint: SaleTransaction
+    function isValidSale(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'invoiceNo',
+          'customerName',
+          'customerPhone',
+          'date',
+          'items',
+          'subtotal',
+          'discountAmount',
+          'discountPercent',
+          'taxAmount',
+          'grandTotal',
+          'paidAmount',
+          'dueAmount',
+          'paymentMethod',
+          'status',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'invoiceNo',
+          'customerName',
+          'customerPhone',
+          'customerEmail',
+          'date',
+          'items',
+          'subtotal',
+          'discountAmount',
+          'discountPercent',
+          'taxAmount',
+          'grandTotal',
+          'paidAmount',
+          'dueAmount',
+          'paymentMethod',
+          'status',
+          'cashierNote',
+          'branchId',
+          'soldBy',
+          'emiPlanId',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        isBoundedString(data.invoiceNo, 100) &&
+        isBoundedString(data.customerName, 200) &&
+        isBoundedString(data.customerPhone, 60) &&
+        isOptionalString(data, 'customerEmail', 200) &&
+        isBoundedString(data.date, 64) &&
+        isBoundedMapList(data.items, 200) &&
+        data.subtotal is number &&
+        data.discountAmount is number &&
+        data.discountPercent is number &&
+        data.taxAmount is number &&
+        data.grandTotal is number &&
+        data.paidAmount is number &&
+        data.dueAmount is number &&
+        isBoundedString(data.paymentMethod, 50) &&
+        data.status in ['Paid', 'Partial', 'Refunded'] &&
+        isOptionalString(data, 'cashierNote', 1000) &&
+        isOptionalString(data, 'branchId', 128) &&
+        isOptionalString(data, 'soldBy', 200) &&
+        isOptionalString(data, 'emiPlanId', 128);
+    }
+
+    // Validation Blueprint: PaymentRecord
+    function isValidPayment(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'date',
+          'type',
+          'partyType',
+          'partyName',
+          'amount',
+          'paymentMethod',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'date',
+          'type',
+          'refInvoiceNo',
+          'partyType',
+          'partyName',
+          'partyPhone',
+          'partyId',
+          'amount',
+          'paymentMethod',
+          'trxId',
+          'note',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        isBoundedString(data.date, 64) &&
+        data.type in ['customer_due_received', 'supplier_due_paid'] &&
+        isOptionalString(data, 'refInvoiceNo', 100) &&
+        data.partyType in ['customer', 'supplier'] &&
+        isBoundedString(data.partyName, 200) &&
+        isOptionalString(data, 'partyPhone', 60) &&
+        isOptionalString(data, 'partyId', 128) &&
+        data.amount is number &&
+        isBoundedString(data.paymentMethod, 50) &&
+        isOptionalString(data, 'trxId', 100) &&
+        isOptionalString(data, 'note', 1000);
+    }
+
+    // Validation Blueprint: Expense
+    function isValidExpense(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'voucherNo',
+          'date',
+          'category',
+          'title',
+          'amount',
+          'paymentMethod',
+          'recordedBy',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'voucherNo',
+          'date',
+          'category',
+          'title',
+          'amount',
+          'paymentMethod',
+          'payeeName',
+          'note',
+          'recordedBy',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        isBoundedString(data.voucherNo, 100) &&
+        isBoundedString(data.date, 64) &&
+        isBoundedString(data.category, 100) &&
+        isBoundedString(data.title, 250) &&
+        data.amount is number &&
+        isBoundedString(data.paymentMethod, 50) &&
+        isOptionalString(data, 'payeeName', 200) &&
+        isOptionalString(data, 'note', 1000) &&
+        isBoundedString(data.recordedBy, 200);
+    }
+
+    // Validation Blueprint: StockTransfer
+    function isValidTransfer(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'transferNo',
+          'fromBranch',
+          'fromBranchName',
+          'toBranch',
+          'toBranchName',
+          'date',
+          'items',
+          'status',
+          'transferredBy',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'transferNo',
+          'fromBranch',
+          'fromBranchName',
+          'toBranch',
+          'toBranchName',
+          'date',
+          'items',
+          'status',
+          'note',
+          'transferredBy',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        isBoundedString(data.transferNo, 100) &&
+        isBoundedString(data.fromBranch, 128) &&
+        isBoundedString(data.fromBranchName, 200) &&
+        isBoundedString(data.toBranch, 128) &&
+        isBoundedString(data.toBranchName, 200) &&
+        isBoundedString(data.date, 64) &&
+        isBoundedMapList(data.items, 200) &&
+        data.status in ['Completed', 'In Transit', 'Cancelled'] &&
+        isOptionalString(data, 'note', 1000) &&
+        isBoundedString(data.transferredBy, 200);
+    }
+
+    // Validation Blueprint: SalesReturn
+    function isValidSalesReturn(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'returnNo',
+          'originalInvoiceNo',
+          'date',
+          'customerName',
+          'customerPhone',
+          'items',
+          'totalRefundAmount',
+          'refundMethod',
+          'processedBy',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'returnNo',
+          'originalInvoiceNo',
+          'saleId',
+          'date',
+          'customerName',
+          'customerPhone',
+          'items',
+          'totalRefundAmount',
+          'refundMethod',
+          'notes',
+          'processedBy',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        isBoundedString(data.returnNo, 100) &&
+        isBoundedString(data.originalInvoiceNo, 100) &&
+        isOptionalString(data, 'saleId', 128) &&
+        isBoundedString(data.date, 64) &&
+        isBoundedString(data.customerName, 200) &&
+        isBoundedString(data.customerPhone, 60) &&
+        isBoundedMapList(data.items, 200) &&
+        data.totalRefundAmount is number &&
+        isBoundedString(data.refundMethod, 50) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isBoundedString(data.processedBy, 200);
+    }
+
+    // Validation Blueprint: Quotation
+    function isValidQuotation(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'quotationNo',
+          'category',
+          'title',
+          'date',
+          'validUntil',
+          'customerName',
+          'customerPhone',
+          'items',
+          'subtotal',
+          'discountAmount',
+          'installationCharge',
+          'grandTotal',
+          'status',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'quotationNo',
+          'category',
+          'title',
+          'date',
+          'validUntil',
+          'customerName',
+          'customerPhone',
+          'customerAddress',
+          'attentionTo',
+          'items',
+          'subtotal',
+          'discountAmount',
+          'installationCharge',
+          'grandTotal',
+          'status',
+          'notes',
+          'termsAndConditions',
+          'preparedBy',
+          'convertedInvoiceNo',
+          'cloudCreatedAt',
+          'cloudUpdatedAt'
+        ]) &&
+        isValidSubdocBase(data, docId) &&
+        isBoundedString(data.quotationNo, 100) &&
+        data.category in ['CCTV Camera', 'Computer', 'Networking & IT', 'Custom'] &&
+        isBoundedString(data.title, 300) &&
+        isBoundedString(data.date, 64) &&
+        isBoundedString(data.validUntil, 64) &&
+        isBoundedString(data.customerName, 200) &&
+        isBoundedString(data.customerPhone, 60) &&
+        isOptionalString(data, 'customerAddress', 400) &&
+        isOptionalString(data, 'attentionTo', 200) &&
+        isBoundedMapList(data.items, 200) &&
+        data.subtotal is number &&
+        data.discountAmount is number &&
+        data.installationCharge is number &&
+        data.grandTotal is number &&
+        data.status in ['Draft', 'Sent', 'Approved', 'Converted', 'Expired'] &&
+        isOptionalString(data, 'notes', 1500) &&
+        isOptionalString(data, 'termsAndConditions', 3000) &&
+        isOptionalString(data, 'preparedBy', 200) &&
+        isOptionalString(data, 'convertedInvoiceNo', 100);
+    }
+
+    // 3. Shop Root Collection (/shops/{shopId})
+    match /shops/{shopId} {
+      allow list: if false;
+      allow get: if isOwner(shopId) &&
+        isValidId(shopId) &&
+        (resource == null || existing().ownerUid == request.auth.uid);
+      allow create: if isOwner(shopId) &&
+        isValidId(shopId) &&
+        isValidShopWorkspace(incoming()) &&
+        incoming().cloudCreatedAt == request.time &&
+        incoming().cloudUpdatedAt == request.time;
+      allow update: if isOwner(shopId) &&
+        isValidId(shopId) &&
+        isValidShopWorkspace(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().cloudCreatedAt == existing().cloudCreatedAt &&
+        incoming().cloudUpdatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerEmail',
+          'settings',
+          'branches',
+          'users',
+          'categories',
+          'brands',
+          'currentUserId',
+          'language',
+          'cloudUpdatedAt'
+        ]);
+      allow delete: if isOwner(shopId) &&
+        isValidId(shopId) &&
+        existing().ownerUid == request.auth.uid;
+
+      // Subcollection: suppliers
+      match /suppliers/{supplierId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(supplierId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(supplierId) && isValidSupplier(incoming(), supplierId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(supplierId) && isValidSupplier(incoming(), supplierId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'address', 'totalPurchased', 'totalPaid', 'dueAmount', 'notes', 'createdAt', 'ledger', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(supplierId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: customers
+      match /customers/{customerId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(customerId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(customerId) && isValidCustomer(incoming(), customerId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(customerId) && isValidCustomer(incoming(), customerId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'address', 'totalSpent', 'totalOrders', 'dueAmount', 'notes', 'createdAt', 'ledger', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(customerId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: products
+      match /products/{productId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(productId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(productId) && isValidProduct(incoming(), productId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(productId) && isValidProduct(incoming(), productId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'model', 'sku', 'barcode', 'brandId', 'brandName', 'categoryId', 'categoryName', 'buyingPrice', 'sellingPrice', 'stock', 'minStockAlert', 'warrantyPeriod', 'supplierId', 'supplierName', 'description', 'serialNumbers', 'branchStock', 'createdAt', 'updatedAt', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(productId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: purchases
+      match /purchases/{purchaseId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(purchaseId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(purchaseId) && isValidPurchase(incoming(), purchaseId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(purchaseId) && isValidPurchase(incoming(), purchaseId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['invoiceNo', 'supplierId', 'supplierName', 'date', 'items', 'discountAmount', 'totalAmount', 'paidAmount', 'dueAmount', 'paymentMethod', 'status', 'branchId', 'notes', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(purchaseId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: sales
+      match /sales/{saleId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(saleId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(saleId) && isValidSale(incoming(), saleId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(saleId) && isValidSale(incoming(), saleId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['invoiceNo', 'customerName', 'customerPhone', 'customerEmail', 'date', 'items', 'subtotal', 'discountAmount', 'discountPercent', 'taxAmount', 'grandTotal', 'paidAmount', 'dueAmount', 'paymentMethod', 'status', 'cashierNote', 'branchId', 'soldBy', 'emiPlanId', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(saleId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: payments
+      match /payments/{paymentId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(paymentId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(paymentId) && isValidPayment(incoming(), paymentId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(paymentId) && isValidPayment(incoming(), paymentId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'type', 'refInvoiceNo', 'partyType', 'partyName', 'partyPhone', 'partyId', 'amount', 'paymentMethod', 'trxId', 'note', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(paymentId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: expenses
+      match /expenses/{expenseId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(expenseId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(expenseId) && isValidExpense(incoming(), expenseId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(expenseId) && isValidExpense(incoming(), expenseId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['voucherNo', 'date', 'category', 'title', 'amount', 'paymentMethod', 'payeeName', 'note', 'recordedBy', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(expenseId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: transfers
+      match /transfers/{transferId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(transferId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(transferId) && isValidTransfer(incoming(), transferId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(transferId) && isValidTransfer(incoming(), transferId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['transferNo', 'fromBranch', 'fromBranchName', 'toBranch', 'toBranchName', 'date', 'items', 'status', 'note', 'transferredBy', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(transferId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: salesReturns
+      match /salesReturns/{returnId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(returnId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(returnId) && isValidSalesReturn(incoming(), returnId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(returnId) && isValidSalesReturn(incoming(), returnId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['returnNo', 'originalInvoiceNo', 'saleId', 'date', 'customerName', 'customerPhone', 'items', 'totalRefundAmount', 'refundMethod', 'notes', 'processedBy', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(returnId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+
+      // Subcollection: quotations
+      match /quotations/{quotationId} {
+        allow list: if isOwner(shopId) && existing().ownerUid == request.auth.uid;
+        allow get: if isOwner(shopId) && isValidId(quotationId) && (resource == null || existing().ownerUid == request.auth.uid);
+        allow create: if isOwner(shopId) && isValidId(quotationId) && isValidQuotation(incoming(), quotationId) && incoming().cloudCreatedAt == request.time && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId);
+        allow update: if isOwner(shopId) && isValidId(quotationId) && isValidQuotation(incoming(), quotationId) && incoming().ownerUid == existing().ownerUid && incoming().id == existing().id && incoming().cloudCreatedAt == existing().cloudCreatedAt && incoming().cloudUpdatedAt == request.time && hasShopParent(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['quotationNo', 'category', 'title', 'date', 'validUntil', 'customerName', 'customerPhone', 'customerAddress', 'attentionTo', 'items', 'subtotal', 'discountAmount', 'installationCharge', 'grandTotal', 'status', 'notes', 'termsAndConditions', 'preparedBy', 'convertedInvoiceNo', 'cloudUpdatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(quotationId) && existing().ownerUid == request.auth.uid && hasShopParent(shopId);
+      }
+    }
+  }
+}

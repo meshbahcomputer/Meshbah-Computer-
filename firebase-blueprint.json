@@ -1,0 +1,518 @@
+{
+  "entities": {
+    "ShopWorkspace": {
+      "title": "ShopWorkspace",
+      "description": "Root store configuration, branches, staff accounts, categories, brands, and workspace preferences for a shop owner.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the verified shop owner."
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Verified Google email of the shop owner."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Shop profile, branding, currency, tax, receipt footer, and POS preferences."
+        },
+        "branches": {
+          "type": "array",
+          "description": "Store branches (bounded up to 50)."
+        },
+        "users": {
+          "type": "array",
+          "description": "Proprietor and sales staff profiles (bounded up to 100)."
+        },
+        "categories": {
+          "type": "array",
+          "description": "Product categories (bounded up to 200)."
+        },
+        "brands": {
+          "type": "array",
+          "description": "Product brands (bounded up to 200)."
+        },
+        "currentUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "bn"]
+        },
+        "cloudCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cloudUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerEmail",
+        "settings",
+        "branches",
+        "users",
+        "categories",
+        "brands",
+        "currentUserId",
+        "language",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Wholesale vendor / supplier account and purchase ledger.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "totalPurchased": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "ledger": { "type": "array" },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "phone",
+        "address",
+        "totalPurchased",
+        "totalPaid",
+        "dueAmount",
+        "createdAt",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Retail customer profile and due/payment ledger.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "totalSpent": { "type": "number" },
+        "totalOrders": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "ledger": { "type": "array" },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "phone",
+        "totalSpent",
+        "totalOrders",
+        "dueAmount",
+        "createdAt",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory SKU, pricing, stock, warranty, and serial/IMEI tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "model": { "type": "string", "maxLength": 200 },
+        "sku": { "type": "string", "maxLength": 100 },
+        "barcode": { "type": "string", "maxLength": 100 },
+        "brandId": { "type": "string", "maxLength": 128 },
+        "brandName": { "type": "string", "maxLength": 150 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "categoryName": { "type": "string", "maxLength": 150 },
+        "buyingPrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "minStockAlert": { "type": "number" },
+        "warrantyPeriod": { "type": "string", "maxLength": 100 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "serialNumbers": { "type": "array" },
+        "branchStock": { "type": "object" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "sku",
+        "barcode",
+        "brandId",
+        "brandName",
+        "categoryId",
+        "categoryName",
+        "buyingPrice",
+        "sellingPrice",
+        "stock",
+        "minStockAlert",
+        "warrantyPeriod",
+        "supplierId",
+        "supplierName",
+        "createdAt",
+        "updatedAt",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Supplier purchase order and goods received invoice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNo": { "type": "string", "maxLength": 100 },
+        "supplierId": { "type": "string", "maxLength": 128 },
+        "supplierName": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 64 },
+        "items": { "type": "array" },
+        "discountAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 50 },
+        "status": { "type": "string", "enum": ["Received", "Pending", "Partial"] },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "invoiceNo",
+        "supplierId",
+        "supplierName",
+        "date",
+        "items",
+        "totalAmount",
+        "paidAmount",
+        "dueAmount",
+        "paymentMethod",
+        "status",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "SaleTransaction": {
+      "title": "SaleTransaction",
+      "description": "POS customer sale invoice with line items, serials, warranty, and payment status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNo": { "type": "string", "maxLength": 100 },
+        "customerName": { "type": "string", "maxLength": 200 },
+        "customerPhone": { "type": "string", "maxLength": 60 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 64 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 50 },
+        "status": { "type": "string", "enum": ["Paid", "Partial", "Refunded"] },
+        "cashierNote": { "type": "string", "maxLength": 1000 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "soldBy": { "type": "string", "maxLength": 200 },
+        "emiPlanId": { "type": "string", "maxLength": 128 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "invoiceNo",
+        "customerName",
+        "customerPhone",
+        "date",
+        "items",
+        "subtotal",
+        "discountAmount",
+        "discountPercent",
+        "taxAmount",
+        "grandTotal",
+        "paidAmount",
+        "dueAmount",
+        "paymentMethod",
+        "status",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Customer due collection or supplier due settlement payment log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 64 },
+        "type": { "type": "string", "enum": ["customer_due_received", "supplier_due_paid"] },
+        "refInvoiceNo": { "type": "string", "maxLength": 100 },
+        "partyType": { "type": "string", "enum": ["customer", "supplier"] },
+        "partyName": { "type": "string", "maxLength": 200 },
+        "partyPhone": { "type": "string", "maxLength": 60 },
+        "partyId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 50 },
+        "trxId": { "type": "string", "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "date",
+        "type",
+        "partyType",
+        "partyName",
+        "amount",
+        "paymentMethod",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Shop operating expense voucher.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voucherNo": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 250 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 50 },
+        "payeeName": { "type": "string", "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "recordedBy": { "type": "string", "maxLength": 200 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "voucherNo",
+        "date",
+        "category",
+        "title",
+        "amount",
+        "paymentMethod",
+        "recordedBy",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "StockTransfer": {
+      "title": "StockTransfer",
+      "description": "Inter-branch stock transfer record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transferNo": { "type": "string", "maxLength": 100 },
+        "fromBranch": { "type": "string", "maxLength": 128 },
+        "fromBranchName": { "type": "string", "maxLength": 200 },
+        "toBranch": { "type": "string", "maxLength": 128 },
+        "toBranchName": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 64 },
+        "items": { "type": "array" },
+        "status": { "type": "string", "enum": ["Completed", "In Transit", "Cancelled"] },
+        "note": { "type": "string", "maxLength": 1000 },
+        "transferredBy": { "type": "string", "maxLength": 200 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "transferNo",
+        "fromBranch",
+        "fromBranchName",
+        "toBranch",
+        "toBranchName",
+        "date",
+        "items",
+        "status",
+        "transferredBy",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "SalesReturn": {
+      "title": "SalesReturn",
+      "description": "Customer sales return and warranty claim adjustment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "returnNo": { "type": "string", "maxLength": 100 },
+        "originalInvoiceNo": { "type": "string", "maxLength": 100 },
+        "saleId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 64 },
+        "customerName": { "type": "string", "maxLength": 200 },
+        "customerPhone": { "type": "string", "maxLength": 60 },
+        "items": { "type": "array" },
+        "totalRefundAmount": { "type": "number" },
+        "refundMethod": { "type": "string", "maxLength": 50 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "processedBy": { "type": "string", "maxLength": 200 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "returnNo",
+        "originalInvoiceNo",
+        "date",
+        "customerName",
+        "customerPhone",
+        "items",
+        "totalRefundAmount",
+        "refundMethod",
+        "processedBy",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "CCTV camera, computer, and IT price quotation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quotationNo": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["CCTV Camera", "Computer", "Networking & IT", "Custom"] },
+        "title": { "type": "string", "maxLength": 300 },
+        "date": { "type": "string", "maxLength": 64 },
+        "validUntil": { "type": "string", "maxLength": 64 },
+        "customerName": { "type": "string", "maxLength": 200 },
+        "customerPhone": { "type": "string", "maxLength": 60 },
+        "customerAddress": { "type": "string", "maxLength": 400 },
+        "attentionTo": { "type": "string", "maxLength": 200 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "installationCharge": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Approved", "Converted", "Expired"] },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "termsAndConditions": { "type": "string", "maxLength": 3000 },
+        "preparedBy": { "type": "string", "maxLength": 200 },
+        "convertedInvoiceNo": { "type": "string", "maxLength": 100 },
+        "cloudCreatedAt": { "type": "string", "format": "date-time" },
+        "cloudUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "quotationNo",
+        "category",
+        "title",
+        "date",
+        "validUntil",
+        "customerName",
+        "customerPhone",
+        "items",
+        "subtotal",
+        "discountAmount",
+        "installationCharge",
+        "grandTotal",
+        "status",
+        "cloudCreatedAt",
+        "cloudUpdatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/ShopWorkspace" },
+      "description": "Shop workspace settings, branches, staff, categories, and brands owned by user {shopId}."
+    },
+    "/shops/{shopId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Supplier records and ledgers belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer profiles and ledgers belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Inventory products belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Purchase orders belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleTransaction" },
+      "description": "Sales invoices belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Due payment logs belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Operating expense vouchers belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/StockTransfer" },
+      "description": "Branch stock transfers belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/salesReturns/{returnId}": {
+      "schema": { "$ref": "#/entities/SalesReturn" },
+      "description": "Sales return records belonging to shop {shopId}."
+    },
+    "/shops/{shopId}/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "CCTV and computer quotations belonging to shop {shopId}."
+    }
+  }
+}
